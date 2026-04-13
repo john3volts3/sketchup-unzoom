@@ -3,9 +3,6 @@ module UnZoom
   # Valeurs par defaut (ecrasees par les preferences utilisateur)
   DEFAULTS = {
     'factor_init'  => 1.5,
-    'factor_accel' => 1.15,
-    'factor_max'   => 5.0,
-    'reset_delay'  => 0.4,
     'tool_after'   => 'Zoom Window'
   }
 
@@ -65,8 +62,8 @@ module UnZoom
     vp_w = view.vpwidth
     vp_h = view.vpheight
 
-    # L'offset horizontal est generalement centre ou nul
-    offset_x = (client_w - vp_w) / 2
+    # Le viewport est generalement aligne a gauche (barres d'outils a gauche)
+    offset_x = 0
     offset_y = client_h - vp_h  # le viewport est en bas de la zone client
 
     vx = cx - offset_x
@@ -87,18 +84,11 @@ module UnZoom
   # -----------------------------------------------------------------
   def self.load_prefs
     @factor_init  = Sketchup.read_default('UnZoom', 'factor_init',  DEFAULTS['factor_init']).to_f
-    @factor_accel = Sketchup.read_default('UnZoom', 'factor_accel', DEFAULTS['factor_accel']).to_f
-    @factor_max   = Sketchup.read_default('UnZoom', 'factor_max',   DEFAULTS['factor_max']).to_f
-    @reset_delay  = Sketchup.read_default('UnZoom', 'reset_delay',  DEFAULTS['reset_delay']).to_f
     @tool_after   = Sketchup.read_default('UnZoom', 'tool_after',   DEFAULTS['tool_after']).to_s
-    @factor = @factor_init
   end
 
   def self.save_prefs
     Sketchup.write_default('UnZoom', 'factor_init',  @factor_init)
-    Sketchup.write_default('UnZoom', 'factor_accel', @factor_accel)
-    Sketchup.write_default('UnZoom', 'factor_max',   @factor_max)
-    Sketchup.write_default('UnZoom', 'reset_delay',  @reset_delay)
     Sketchup.write_default('UnZoom', 'tool_after',   @tool_after)
   end
 
@@ -106,19 +96,15 @@ module UnZoom
   # Dialogue de parametres
   # -----------------------------------------------------------------
   def self.show_settings
-    prompts  = ['Initial factor', 'Acceleration', 'Max factor', 'Reset delay (s)', 'Tool after UnZoom']
-    defaults = [@factor_init, @factor_accel, @factor_max, @reset_delay, @tool_after]
-    dropdowns = ['', '', '', '', TOOL_CHOICES.join('|')]
+    prompts  = ['Pullback factor', 'Tool after UnZoom']
+    defaults = [@factor_init, @tool_after]
+    dropdowns = ['', TOOL_CHOICES.join('|')]
 
     result = UI.inputbox(prompts, defaults, dropdowns, 'UnZoom — Settings')
     return unless result
 
     @factor_init  = result[0].to_f
-    @factor_accel = result[1].to_f
-    @factor_max   = result[2].to_f
-    @reset_delay  = result[3].to_f
-    @tool_after   = result[4].to_s
-    @factor = @factor_init
+    @tool_after   = result[1].to_s
 
     save_prefs
   end
@@ -145,6 +131,7 @@ module UnZoom
 
   # -----------------------------------------------------------------
   # Pan la vue pour deplacer le point sous la souris vers le centre.
+  # Utilise quand au zoom max (pas de pullback possible).
   # -----------------------------------------------------------------
   def self.pan_toward_mouse(view, camera, mouse_vp, mouse_3d)
     return unless mouse_3d && mouse_vp
@@ -176,50 +163,10 @@ module UnZoom
   end
 
   # -----------------------------------------------------------------
-  # Orbite la camera de 90 degres autour du centre du modele (axe Z).
-  # -----------------------------------------------------------------
-  def self.orbit_around_model(view, camera, direction)
-    bounds = Sketchup.active_model.bounds
-    return if bounds.empty?
-
-    pivot = bounds.center
-    eye = camera.eye
-    up = camera.up
-
-    rel_x = eye.x - pivot.x
-    rel_y = eye.y - pivot.y
-    rel_z = eye.z - pivot.z
-
-    angle = direction * Math::PI / 2.0
-    cos_a = Math.cos(angle)
-    sin_a = Math.sin(angle)
-
-    new_eye = [
-      pivot.x + rel_x * cos_a - rel_y * sin_a,
-      pivot.y + rel_x * sin_a + rel_y * cos_a,
-      pivot.z + rel_z
-    ]
-    new_up = [up.x * cos_a - up.y * sin_a, up.x * sin_a + up.y * cos_a, up.z]
-
-    camera.set(new_eye, [pivot.x, pivot.y, pivot.z], new_up)
-    view.zoom_extents
-  end
-
-  # -----------------------------------------------------------------
   # Recule la camera le long de son axe de visee.
-  # Multiplie la distance oeil-cible par @factor (proportionnel).
-  # Les appels rapides accelerent progressivement le facteur.
+  # Multiplie la distance oeil-objet par @factor_init (proportionnel).
   # -----------------------------------------------------------------
   def self.unzoom
-    current_time = Time.now
-    elapsed      = current_time - @last_call_time
-    @last_call_time = current_time
-
-    if elapsed > @reset_delay
-      @factor = @factor_init
-      @at_extents = false
-    end
-
     model  = Sketchup.active_model
     view   = model.active_view
     camera = view.camera
@@ -237,19 +184,10 @@ module UnZoom
       mouse_3d  = mouse_hit[0] if mouse_hit
     end
 
-    # --- Au zoom max : orbit/pan au lieu de pullback ---
-    if @at_extents && mouse_vp
+    # --- Au zoom max : recentrage seul si souris sur un objet ---
+    if model_fully_visible?(view) && mouse_3d && mouse_vp
       model.start_operation('UnZoom', true)
-      third = view.vpwidth / 3.0
-      if mouse_vp[0] < third
-        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
-        orbit_around_model(view, camera, -1)
-      elsif mouse_vp[0] > third * 2
-        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
-        orbit_around_model(view, camera, 1)
-      else
-        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
-      end
+      pan_toward_mouse(view, camera, mouse_vp, mouse_3d)
       model.commit_operation
       action = TOOL_ACTIONS[@tool_after]
       Sketchup.send_action(action) if action
@@ -275,7 +213,7 @@ module UnZoom
     end
 
     # --- Pullback ---
-    pullback = dist * (@factor - 1.0)
+    pullback = dist * (@factor_init - 1.0)
 
     model.start_operation('UnZoom', true)
 
@@ -332,31 +270,20 @@ module UnZoom
     # Si le pullback a depasse le zoom extents, se caler dessus
     if model_fully_visible?(view)
       view.zoom_extents
-      @at_extents = true
     end
 
     model.commit_operation
-
-    # Acceleration progressive, plafonnee
-    @factor = @factor * @factor_accel
-    if @factor > @factor_max
-      @factor = @factor_max
-    end
 
     action = TOOL_ACTIONS[@tool_after]
     Sketchup.send_action(action) if action
   end
 
-  # Reset a chaque reload
-  @at_extents     = false
-  @last_call_time = Time.now
 
   # -----------------------------------------------------------------
   # Initialisation (une seule fois)
   # -----------------------------------------------------------------
   unless @loaded
     load_prefs
-    @last_call_time = Time.now
 
     # Menu Extensions (ou Plugins pour SU 2014)
     menu_name = (Sketchup.version.to_i >= 15) ? 'Extensions' : 'Plugins'
@@ -372,7 +299,7 @@ module UnZoom
     cmd_unzoom.small_icon    = File.join(icons_dir, 'unzoom_24.png')
     cmd_unzoom.large_icon    = File.join(icons_dir, 'unzoom_24.png')
     cmd_unzoom.tooltip       = 'UnZoom'
-    cmd_unzoom.status_bar_text = 'Pull camera back with acceleration'
+    cmd_unzoom.status_bar_text = 'Pull camera back with recentering'
     toolbar.add_item(cmd_unzoom)
 
     cmd_settings = UI::Command.new('UnZoom Settings') { UnZoom.show_settings }

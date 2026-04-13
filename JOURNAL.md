@@ -39,8 +39,28 @@
   - Le point 3D sous la souris revient a sa position ecran d'origine
   - Fallback silencieux si souris hors viewport ou Fiddle indisponible
 
-### Mise a jour documentation
+### Mise a jour documentation v2.1.0
 
 - **FSD.md** : mis a jour — reflete v2.1.0
 - **JOURNAL.md** : mis a jour — historique complet de la session
 - **CLAUDE.md** : mis a jour — nouvelle structure de fichiers
+
+### Limite zoom extents + recentrage au max v2.2.0
+
+- **unzoom/main.rb** : ajout `model_fully_visible?` — detecte si le modele entier est a l'ecran
+- **unzoom/main.rb** : snap `view.zoom_extents` quand le pullback depasse la vue complete
+- **unzoom/main.rb** : ajout `pan_toward_mouse` — recentrage progressif quand au zoom max
+- **unzoom/main.rb** : au zoom max, si souris sur objet → recentrage seul, sinon rien
+
+### Suppression acceleration v2.2.0
+
+- **unzoom/main.rb** : retrait du systeme d'acceleration (factor_accel, factor_max, reset_delay)
+- **unzoom/main.rb** : facteur fixe @factor_init a chaque appel
+- **unzoom/main.rb** : fenetre Settings simplifiee (2 champs au lieu de 5)
+- **unzoom/main.rb** : fix offset_x viewport (aligne a gauche au lieu de centre)
+
+### Livraison v2.2.0
+
+- **FSD.md, README.md, JOURNAL.md, CLAUDE.md** : mis a jour
+- **unzoom.rb** : version 2.2.0
+- Build .rbz + copie Plugins + commit + push + release GitHub

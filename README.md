@@ -1,14 +1,14 @@
 # UnZoom — SketchUp Plugin
 
-Progressive camera pullback along the view axis with acceleration and mouse-centered reframing.
+Progressive camera pullback along the view axis with mouse-centered reframing.
 
 [Version francaise ci-dessous / French version below](#unzoom--plugin-sketchup)
 
 ## Features
 
 - **Proportional pullback**: the camera moves back relative to the distance of the object you are looking at (raycast), not by a fixed amount.
-- **Acceleration**: rapid successive triggers (< 0.4 s) increase the pullback factor progressively.
 - **Mouse recentering**: after each pullback, the view pans so the 3D point under the mouse cursor returns to its original screen position — similar to SketchUp's scroll wheel behavior.
+- **Zoom extents limit**: the unzoom stops automatically when the entire model is visible. At this point, further triggers recenter the view on the mouse cursor instead.
 - **Configurable tool switch**: choose which tool activates after UnZoom (Zoom Window, Orbit, Selection, or no change).
 - **Persistent settings**: all parameters are saved between sessions via SketchUp preferences.
 - **Toolbar**: two buttons — UnZoom and Settings.
@@ -34,8 +34,7 @@ Copy `unzoom.rb` and the `unzoom/` folder to your SketchUp Plugins folder:
 
 1. **Extensions > UnZoom > UnZoom** or click the toolbar button.
 2. The camera pulls back proportionally to what you see on screen.
-3. Trigger again quickly for faster pullback (acceleration).
-4. After a pause (> 0.4 s), the pullback resets to normal speed.
+3. When the entire model is visible, the view recenters on the mouse cursor instead.
 
 ### Settings
 
@@ -43,10 +42,7 @@ Copy `unzoom.rb` and the `unzoom/` folder to your SketchUp Plugins folder:
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| Initial factor | 1.5 | Pullback multiplier on first trigger |
-| Acceleration | 1.15 | Factor increase on each rapid trigger |
-| Max factor | 5.0 | Maximum pullback multiplier |
-| Reset delay (s) | 0.4 | Pause duration before resetting acceleration |
+| Pullback factor | 1.5 | Distance multiplier on each trigger |
 | Tool after UnZoom | Zoom Window | Tool activated after pullback: None, Orbit, Zoom Window, or Selection |
 
 ## Compatibility
@@ -62,16 +58,16 @@ MIT
 
 # UnZoom — Plugin SketchUp
 
-Recul progressif de la camera le long de l'axe de visee avec acceleration et recentrage sur la souris.
+Recul progressif de la camera le long de l'axe de visee avec recentrage sur la souris.
 
 ## Fonctionnalites
 
 - **Recul proportionnel** : la camera recule proportionnellement a la distance de l'objet regarde (raycast), pas d'un montant fixe.
-- **Acceleration** : les declenchements rapides successifs (< 0.4 s) augmentent progressivement le facteur de recul.
 - **Recentrage souris** : apres chaque recul, la vue se deplace pour que le point 3D sous la souris revienne a sa position ecran d'origine — comme le comportement de la molette SketchUp.
+- **Limite zoom extents** : le dezoom s'arrete automatiquement quand le modele entier est visible. Au-dela, le recentrage sur la souris continue.
 - **Choix d'outil** : choisir quel outil s'active apres le UnZoom (Zoom Window, Orbite, Selection, ou aucun changement).
 - **Parametres persistants** : tous les reglages sont sauvegardes entre les sessions.
-- **Barre d'outils** : deux boutons — UnZoom et Parametres.
+- **Barre d'outils** : deux boutons — UnZoom et Settings.
 - **Annulable** : Ctrl+Z annule le deplacement de la camera.
 
 ## Installation
@@ -94,20 +90,16 @@ Copier `unzoom.rb` et le dossier `unzoom/` dans le dossier Plugins de SketchUp :
 
 1. **Extensions > UnZoom > UnZoom** ou cliquer sur le bouton de la barre d'outils.
 2. La camera recule proportionnellement a ce que vous voyez a l'ecran.
-3. Declenchez rapidement pour un recul plus rapide (acceleration).
-4. Apres une pause (> 0.4 s), le recul revient a la vitesse normale.
+3. Quand le modele entier est visible, la vue se recentre sur la souris.
 
 ### Parametres
 
-**Extensions > UnZoom > Parametres** ou le bouton engrenage de la barre d'outils :
+**Extensions > UnZoom > Settings** ou le bouton engrenage de la barre d'outils :
 
 | Parametre | Defaut | Description |
 |-----------|--------|-------------|
-| Facteur initial | 1.5 | Multiplicateur de recul au premier declenchement |
-| Acceleration | 1.15 | Augmentation du facteur a chaque declenchement rapide |
-| Facteur max | 5.0 | Plafond du multiplicateur de recul |
-| Delai reset (s) | 0.4 | Duree de pause avant reinitialisation de l'acceleration |
-| Outil apres UnZoom | Zoom Window | Outil active apres le recul : Aucun, Orbite, Zoom Window ou Selection |
+| Pullback factor | 1.5 | Multiplicateur de distance a chaque declenchement |
+| Tool after UnZoom | Zoom Window | Outil active apres le recul : None, Orbit, Zoom Window ou Selection |
 
 ## Compatibilite
 

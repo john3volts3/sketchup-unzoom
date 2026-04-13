@@ -2,7 +2,7 @@
 
 ## Description
 
-Plugin SketchUp qui recule progressivement la camera le long de son axe de visee, avec un effet d'acceleration quand l'utilisateur appuie rapidement et de maniere repetee. Le recul est proportionnel a la distance de l'objet regarde (raycast), et la vue se recentre sur la position de la souris.
+Plugin SketchUp qui recule la camera le long de son axe de visee proportionnellement a la distance de l'objet regarde (raycast), avec recentrage sur la position de la souris et limite automatique au zoom extents.
 
 ## Fonctionnement
 
@@ -11,20 +11,16 @@ Plugin SketchUp qui recule progressivement la camera le long de son axe de visee
 3. La camera recule de `distance * (factor_init - 1)` le long de `camera.direction`.
 4. Un second raycast sous la souris (position Windows via Fiddle) identifie le point 3D pointe.
 5. Apres le recul, la vue est pannee pour que le point sous la souris revienne a sa position ecran d'origine (effet de recentrage comme la molette SketchUp).
-6. Si l'utilisateur re-declenche en moins de `reset_delay` (0.4 s), le facteur est multiplie par `factor_accel` a chaque appel (acceleration progressive).
-7. Le facteur est plafonne a `factor_max`.
-8. Si plus de `reset_delay` s'ecoulent entre deux appels, le facteur revient a `factor_init`.
-9. Apres chaque recul, l'outil configure dans les parametres est active.
+6. Si le recul depasse l'equivalent du zoom extents, la camera se cale automatiquement sur le zoom extents.
+7. Au zoom max, si la souris est sur un objet, un recentrage progressif vers le centre de l'ecran est effectue (sans recul supplementaire).
+8. Apres chaque recul, l'outil configure dans les parametres est active.
 
-## Parametres (configurables via la fenetre Parametres)
+## Parametres (configurables via la fenetre Settings)
 
 | Parametre         | Defaut       | Description                                       |
 |-------------------|--------------|---------------------------------------------------|
-| Facteur initial   | 1.5          | Multiplicateur de distance au premier appel       |
-| Acceleration      | 1.15         | Multiplicateur du facteur a chaque appel rapide   |
-| Facteur max       | 5.0          | Plafond du facteur multiplicateur                 |
-| Delai reset (s)   | 0.4          | Delai avant reinitialisation du facteur           |
-| Outil apres UnZoom| Zoom Window  | Choix : Aucun changement, Orbit, Zoom Window, Selection |
+| Pullback factor   | 1.5          | Multiplicateur de distance a chaque appel         |
+| Tool after UnZoom | Zoom Window  | Choix : No change, Orbit, Zoom Window, Selection  |
 
 Les parametres sont persistants entre les sessions (registre Windows via `Sketchup.write_default`).
 
@@ -44,7 +40,7 @@ Les parametres sont persistants entre les sessions (registre Windows via `Sketch
 
 - **Menu** : Extensions > UnZoom > UnZoom / Parametres
 - **Toolbar** : barre "UnZoom" avec 2 boutons (UnZoom + Parametres)
-- **Fenetre Parametres** : `UI.inputbox` avec 5 champs dont une liste deroulante
+- **Fenetre Settings** : `UI.inputbox` avec 2 champs dont une liste deroulante
 
 ## Compatibilite
 
@@ -59,4 +55,4 @@ Les parametres sont persistants entre les sessions (registre Windows via `Sketch
 
 ## Version
 
-2.1.0 — Recul proportionnel, recentrage souris, toolbar, parametres persistants.
+2.2.0 — Recul proportionnel, recentrage souris, limite zoom extents, toolbar, parametres persistants.

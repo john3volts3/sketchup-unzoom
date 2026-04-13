@@ -20,8 +20,9 @@ Module: `UnZoom`. No external dependencies beyond the SketchUp Ruby API and Wind
 
 ## Key mechanisms
 
-- **Pullback distance**: raycast from camera center to find viewed object distance, then `dist * (factor - 1)`
+- **Pullback distance**: raycast from camera center to find viewed object distance, then `dist * (factor_init - 1)`
 - **Mouse recentering**: Windows API via Fiddle (`GetCursorPos`, `ScreenToClient`) to read mouse viewport position, then pan compensation after pullback so the 3D point under the cursor stays at its screen position
+- **Zoom extents limit**: `model_fully_visible?` checks all 8 bounding box corners against viewport; snaps to `view.zoom_extents` on overshoot; at max, `pan_toward_mouse` recenters on cursor
 - **Settings persistence**: `Sketchup.write_default` / `Sketchup.read_default` (Windows registry)
 
 ## Installation
