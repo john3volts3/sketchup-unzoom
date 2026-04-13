@@ -124,6 +124,88 @@ module UnZoom
   end
 
   # -----------------------------------------------------------------
+  # Verifie si le modele entier est visible dans le viewport.
+  # -----------------------------------------------------------------
+  def self.model_fully_visible?(view)
+    bounds = Sketchup.active_model.bounds
+    return false if bounds.empty?
+
+    vp_w = view.vpwidth
+    vp_h = view.vpheight
+    margin_x = vp_w * 0.05
+    margin_y = vp_h * 0.05
+
+    (0..7).each do |i|
+      screen = view.screen_coords(bounds.corner(i))
+      return false if screen.x < -margin_x || screen.x > vp_w + margin_x
+      return false if screen.y < -margin_y || screen.y > vp_h + margin_y
+    end
+    true
+  end
+
+  # -----------------------------------------------------------------
+  # Pan la vue pour deplacer le point sous la souris vers le centre.
+  # -----------------------------------------------------------------
+  def self.pan_toward_mouse(view, camera, mouse_vp, mouse_3d)
+    return unless mouse_3d && mouse_vp
+
+    eye = camera.eye
+    target = camera.target
+    delta_sx = (view.vpwidth / 2.0 - mouse_vp[0]) * 0.3
+    delta_sy = (view.vpheight / 2.0 - mouse_vp[1]) * 0.3
+
+    cam_right = camera.direction.cross(camera.up)
+    cam_right.normalize!
+    cam_up = camera.up.clone
+    cam_up.normalize!
+
+    dx = mouse_3d.x - eye.x
+    dy = mouse_3d.y - eye.y
+    dz = mouse_3d.z - eye.z
+    d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+
+    fov_rad = camera.fov * Math::PI / 180.0
+    upp = d * 2.0 * Math.tan(fov_rad / 2.0) / view.vpheight
+
+    px = cam_right.x * delta_sx * upp + cam_up.x * delta_sy * upp
+    py = cam_right.y * delta_sx * upp + cam_up.y * delta_sy * upp
+    pz = cam_right.z * delta_sx * upp + cam_up.z * delta_sy * upp
+
+    camera.set([eye.x + px, eye.y + py, eye.z + pz],
+               [target.x + px, target.y + py, target.z + pz], camera.up)
+  end
+
+  # -----------------------------------------------------------------
+  # Orbite la camera de 90 degres autour du centre du modele (axe Z).
+  # -----------------------------------------------------------------
+  def self.orbit_around_model(view, camera, direction)
+    bounds = Sketchup.active_model.bounds
+    return if bounds.empty?
+
+    pivot = bounds.center
+    eye = camera.eye
+    up = camera.up
+
+    rel_x = eye.x - pivot.x
+    rel_y = eye.y - pivot.y
+    rel_z = eye.z - pivot.z
+
+    angle = direction * Math::PI / 2.0
+    cos_a = Math.cos(angle)
+    sin_a = Math.sin(angle)
+
+    new_eye = [
+      pivot.x + rel_x * cos_a - rel_y * sin_a,
+      pivot.y + rel_x * sin_a + rel_y * cos_a,
+      pivot.z + rel_z
+    ]
+    new_up = [up.x * cos_a - up.y * sin_a, up.x * sin_a + up.y * cos_a, up.z]
+
+    camera.set(new_eye, [pivot.x, pivot.y, pivot.z], new_up)
+    view.zoom_extents
+  end
+
+  # -----------------------------------------------------------------
   # Recule la camera le long de son axe de visee.
   # Multiplie la distance oeil-cible par @factor (proportionnel).
   # Les appels rapides accelerent progressivement le facteur.
@@ -135,6 +217,7 @@ module UnZoom
 
     if elapsed > @reset_delay
       @factor = @factor_init
+      @at_extents = false
     end
 
     model  = Sketchup.active_model
@@ -152,6 +235,25 @@ module UnZoom
       mouse_ray = view.pickray(mouse_vp[0], mouse_vp[1])
       mouse_hit = model.raytest(mouse_ray)
       mouse_3d  = mouse_hit[0] if mouse_hit
+    end
+
+    # --- Au zoom max : orbit/pan au lieu de pullback ---
+    if @at_extents && mouse_vp
+      model.start_operation('UnZoom', true)
+      third = view.vpwidth / 3.0
+      if mouse_vp[0] < third
+        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
+        orbit_around_model(view, camera, -1)
+      elsif mouse_vp[0] > third * 2
+        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
+        orbit_around_model(view, camera, 1)
+      else
+        pan_toward_mouse(view, camera, mouse_vp, mouse_3d) if mouse_3d
+      end
+      model.commit_operation
+      action = TOOL_ACTIONS[@tool_after]
+      Sketchup.send_action(action) if action
+      return
     end
 
     # --- Distance de reference (raycast centre ecran) ---
@@ -227,6 +329,12 @@ module UnZoom
 
     camera.set(new_eye, new_target, camera.up)
 
+    # Si le pullback a depasse le zoom extents, se caler dessus
+    if model_fully_visible?(view)
+      view.zoom_extents
+      @at_extents = true
+    end
+
     model.commit_operation
 
     # Acceleration progressive, plafonnee
@@ -238,6 +346,10 @@ module UnZoom
     action = TOOL_ACTIONS[@tool_after]
     Sketchup.send_action(action) if action
   end
+
+  # Reset a chaque reload
+  @at_extents     = false
+  @last_call_time = Time.now
 
   # -----------------------------------------------------------------
   # Initialisation (une seule fois)
